@@ -48,9 +48,8 @@
       });
     </script>
 
-    <!-- Componente para manejar los audios de ambiente de cada sala -->
+    <!-- Volumen maestro, audios de ambiente y narraciones globales -->
     <script>
-      // Volumen maestro con margen para que el boton + pueda subir el nivel.
       let masterVolume = 0.9;
 
       function applyMasterVolume() {
@@ -82,37 +81,65 @@
             adjustMasterVolume(Number(button.getAttribute('data-volume-step')));
           });
         });
-
       });
 
-      // Lista unificada de todos los audios de sala para poder pausarlos
-      const roomAudios = ['audio-bienvenidaEntrada', 'audio-bienvenida', 'audio-bienvenidaCIEM', 'audio-cxn1', 'audio-tesis', 'audio-delta', 'audio-impresoras', 'audio-brazoABB', 'audio-charpy', 'audio-traccion', 'audio-compresion'];
-      function playRoomAudio(audioId) {
-        roomAudios.forEach(function(id) {
+      // Lista unificada de todos los audios de sala y narraciones (no incluye efectos de clic/transicion)
+      const roomAudios = [
+        'audio-bienvenidaEntrada',
+        'audio-bienvenida',
+        'audio-bienvenidaCIEM',
+        'audio-cxn1',
+        'audio-tesis',
+        'audio-tesisCinta',
+        'audio-delta',
+        'audio-impresoras',
+        'audio-brazoABB',
+        'audio-charpy',
+        'audio-traccion',
+        'audio-compresion',
+        'audio-bienvenidaElectro',
+        'audio-bienvenidaSimulador',
+        'audio-CARDLD',
+        'audio-CARDLI',
+        'audio-CCRDLD',
+        'audio-CCRDLI'
+      ];
+
+      function stopNarrationAudios() {
+        roomAudios.forEach(function (id) {
           var audio = document.getElementById(id);
           if (audio) {
             audio.pause();
             audio.currentTime = 0;
           }
         });
+      }
+
+      function playNarration(audioId) {
+        stopNarrationAudios();
         if (audioId) {
           var audioToPlay = document.getElementById(audioId);
           if (audioToPlay) {
-            audioToPlay.play().catch(function(error) {
-               console.log("Esperando interaccion para reproducir audio.");
+            audioToPlay.currentTime = 0;
+            audioToPlay.play().catch(function () {
+              console.log("Esperando interaccion para reproducir audio: " + audioId);
             });
           }
         }
       }
+
+      function playRoomAudio(audioId) {
+        playNarration(audioId);
+      }
     </script>
 
-    <!-- Componente unificado para cambiar la escena al clickear una flecha, icono o menú -->
+    <!-- Componente unificado para cambiar la escena al clickear una flecha, icono o menu -->
     <script>
       AFRAME.registerComponent('nav-flecha', {
         schema: {
           targetImg: { type: 'string' },
           targetGroup: { type: 'string' },
-          roomAudio: { type: 'string', default: '' } 
+          roomAudio: { type: 'string', default: '' }
         },
         init: function () {
           var data = this.data;
@@ -122,24 +149,30 @@
             // Reproducir sonido de transicion
             var transitionSound = document.getElementById('efectoTransicion');
             if (transitionSound) {
-                transitionSound.currentTime = 0;
-                transitionSound.play();
+              transitionSound.currentTime = 0;
+              transitionSound.play();
+            }
+
+            // Cerrar simulador de electronica si estaba abierto
+            var simEl = document.getElementById('sim-electro3');
+            if (simEl && simEl.components['circuit-sim'] && simEl.components['circuit-sim'].open) {
+              simEl.components['circuit-sim'].hide();
             }
 
             // Pausar videos si los hay
             var videos = document.querySelectorAll('video');
-            videos.forEach(function(vid) { vid.pause(); });
+            videos.forEach(function (vid) { vid.pause(); });
 
             // Cambiar entorno
             var sky = document.getElementById('image-360');
             sky.setAttribute('src', data.targetImg);
             sky.setAttribute('visible', 'true');
-            
+
             var videoSphere = document.getElementById('video-360');
-            if(videoSphere) videoSphere.setAttribute('visible', 'false');
+            if (videoSphere) videoSphere.setAttribute('visible', 'false');
 
             var pantallas2d = document.querySelectorAll('a-video');
-            pantallas2d.forEach(function(pantalla){ pantalla.setAttribute('visible', 'false'); });
+            pantallas2d.forEach(function (pantalla) { pantalla.setAttribute('visible', 'false'); });
 
             // Ocultar todos los grupos
             var grupos = document.querySelectorAll('.grupo-info');
@@ -149,12 +182,12 @@
             });
 
             // Mostrar el nuevo grupo
-            if(data.targetGroup){
-                var nuevoGrupo = document.querySelector(data.targetGroup);
-                if (nuevoGrupo) {
-                  nuevoGrupo.setAttribute('visible', true);
-                  nuevoGrupo.setAttribute('scale', '1 1 1');
-                }
+            if (data.targetGroup) {
+              var nuevoGrupo = document.querySelector(data.targetGroup);
+              if (nuevoGrupo) {
+                nuevoGrupo.setAttribute('visible', true);
+                nuevoGrupo.setAttribute('scale', '1 1 1');
+              }
             }
 
             // Reproducir el audio correspondiente a la nueva sala
@@ -164,7 +197,7 @@
       });
     </script>
 
-    <!-- Componente para reproducir video 360 y volver al terminar (LABME) CON ROTACIoN -->
+    <!-- Componente para reproducir video 360 y volver al terminar (LABME) CON ROTACION -->
     <script>
       AFRAME.registerComponent('play-video-360', {
         schema: {
@@ -193,18 +226,18 @@
             });
 
             sky.setAttribute('visible', 'false');
-            
-            // APLICAMOS LA ROTACIoN ANTES DE MOSTRAR EL VIDEO
+
+            // APLICAMOS LA ROTACION ANTES DE MOSTRAR EL VIDEO
             videoSphere.setAttribute('rotation', data.videoRotation);
-            
+
             videoSphere.setAttribute('src', data.targetVideo);
             videoSphere.setAttribute('visible', 'true');
-            
+
             videoElement.currentTime = 0;
             setMediaBaseVolume(videoElement, data.volumen);
             videoElement.play();
 
-            videoElement.onended = function() {
+            videoElement.onended = function () {
               videoSphere.setAttribute('visible', 'false');
               sky.setAttribute('src', data.returnImg);
               sky.setAttribute('visible', 'true');
@@ -233,11 +266,11 @@
         init: function () {
           var data = this.data;
           var el = this.el;
-          
+
           el.addEventListener('click', function () {
             var videoElement = document.querySelector(data.videoSrc);
             var screenElement = document.querySelector(data.screenId);
-            
+
             if (videoElement.paused) {
               playRoomAudio(data.playAudioOnStart);
               screenElement.setAttribute('visible', 'true');
@@ -249,16 +282,16 @@
               screenElement.setAttribute('visible', 'false');
             }
           });
-          
+
           var vidEl = document.querySelector(data.videoSrc);
           vidEl.addEventListener('ended', function () {
-             var screenElement = document.querySelector(data.screenId);
-             screenElement.setAttribute('visible', 'false');
+            var screenElement = document.querySelector(data.screenId);
+            screenElement.setAttribute('visible', 'false');
           });
         }
       });
     </script>
-    
+
     <!-- Eventos de audio directos para los hitboxes, sin el componente sound de A-Frame -->
     <script>
       function playAudioList(ids) {
@@ -299,6 +332,528 @@
       });
     </script>
 
+    <!-- ============================================================== -->
+    <!-- SIMULADOR DE CIRCUITOS (puesto electro3)                        -->
+    <!-- Pantalla vertical con controles + mesa horizontal a 90 grados.  -->
+    <!-- ============================================================== -->
+    <script>
+      (function () {
+        // ---- Parametros electricos (editables) ----
+        var VS = 5;        // Tension de la bateria / pico de la fuente CA (V)
+        var VF = 2;        // Caida directa del LED (V)
+        var RES = 330;     // Resistencia (ohm)
+        var FREQ = 1;      // Frecuencia CA en Hz (lenta a proposito para verla parpadear)
+        var WIN = 2;       // Ventana de tiempo del osciloscopio (s) -> 0.2 s/div
+        var IREF = 0.01;   // Corriente (A) usada para escalar brillo y velocidad de particulas
+        var NP = 36;       // Cantidad de particulas de corriente
+        var SPEED = 0.5;   // Velocidad de las particulas (m/s a corriente IREF)
+        var DBL_MS = 450;  // Tiempo maximo entre dos clics para contar como doble clic (ms)
+        var V3 = THREE.Vector3;
+
+        function mk(parent, tag, attrs) {
+          var e = document.createElement(tag);
+          for (var k in attrs) e.setAttribute(k, attrs[k]);
+          parent.appendChild(e);
+          return e;
+        }
+
+        // Cartel 3D que mira siempre a la camara
+        function sprite(text, color) {
+          var c = document.createElement('canvas'); c.width = 256; c.height = 64;
+          var x = c.getContext('2d');
+          x.fillStyle = 'rgba(0,0,0,0.65)'; x.fillRect(0, 0, 256, 64);
+          x.fillStyle = color; x.font = 'bold 30px sans-serif';
+          x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 34);
+          var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+          s.scale.set(0.3, 0.075, 1); s.renderOrder = 10;
+          return s;
+        }
+
+        function mat(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, metalness: 0.1 }, o || {})); }
+        function box(w, h, d, m, x, y, z) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; }
+        function cyl(r, len, m, alongX) {
+          var g = new THREE.CylinderGeometry(r, r, len, 16);
+          if (alongX) g.rotateZ(Math.PI / 2);
+          return new THREE.Mesh(g, m);
+        }
+        function seg(p1, p2, r, m) {
+          var d = new V3().subVectors(p2, p1), len = d.length();
+          var mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), m);
+          mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+          mesh.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize());
+          return mesh;
+        }
+
+        AFRAME.registerComponent('circuit-sim', {
+          schema: {
+            lupa:         { type: 'selector' },   // entidad contenedora de lupa.glb
+            grupo:        { type: 'selector' },   // grupo del puesto (para cerrar al navegar)
+
+            // ===== DONDE SALE EL SIMULADOR =====
+            // modo 'fijo'   : aparece exactamente en "pos"
+            // modo 'mirada' : aparece frente a donde mira el usuario, a "distance" metros (usa solo pos.y)
+            // modo 'lupa'   : aparece en la X/Z de la lupa, mas el desplazamiento pos.x / pos.z
+            modo:         { default: 'fijo' },
+            pos:          { type: 'vec3', default: { x: 0, y: 0.18, z: -3 } },  // x: izq(-)/der(+)  y: altura del piso  z: lejos(-)/cerca(+)
+            rotY:         { default: 0 },         // giro extra sobre el eje vertical (grados)
+            mirarUsuario: { default: true },      // true: la pantalla se orienta hacia el usuario (rotY se suma)
+            size:         { default: 1 },         // tamano del simulador (1 = normal)
+            distance:     { default: 3 },         // solo modo 'mirada': distancia al usuario (m)
+            tablero:      { default: true },      // false: oculta el tablero oscuro (deja ver la mesa real)
+
+            // ===== TAMANO Y POSICION DE CADA PARTE (relativos al simulador; se multiplican por "size") =====
+            escalaMesa:     { default: 1 },       // tamano de la mesa con su circuito y osciloscopio
+            escalaPantalla: { default: 1 },       // tamano de la pantalla con sus botones
+            mesaPos:        { type: 'vec3', default: { x: 0, y: 0.7, z: 0.9 } },  // centro de la mesa: y = altura, z = cercania al usuario
+            pantallaY:      { default: 2.05 }     // altura del centro de la pantalla
+          },
+
+          init: function () {
+            var self = this;
+            // scopeVis: osciloscopio visible (arranca visible) | scopeOn: encendido (arranca apagado)
+            this.s = { src: 'none', r: false, led: false, flip: false, scopeVis: true, scopeOn: false, probe: 'source' };
+            this.intento = false; this.statusRojo = null;
+            this.lastCircuitAudio = null;
+            this.t = 0; this.open = false; this.acc = 0; this.uiAcc = 0; this.btns = {};
+            this.buildScreen();
+            this.buildTable();
+            this.refresh();
+            if (this.data.lupa) {
+              this.data.lupa.addEventListener('click', function () { if (!self.open) self.show(); });
+            }
+          },
+
+          // Si se cambia una propiedad (por ejemplo desde el inspector, Ctrl+Alt+I) con el simulador abierto, se mueve en vivo
+          update: function () {
+            var d = this.data;
+            if (this.top) this.top.visible = d.tablero;
+            if (this.base) this.base.visible = d.tablero;
+            if (this.mesa) { this.mesa.position.set(d.mesaPos.x, d.mesaPos.y, d.mesaPos.z); this.mesa.scale.setScalar(d.escalaMesa); }
+            if (this.scr) {
+              this.scr.setAttribute('position', { x: 0, y: d.pantallaY, z: 0 });
+              this.scr.setAttribute('scale', d.escalaPantalla + ' ' + d.escalaPantalla + ' ' + d.escalaPantalla);
+            }
+            if (this.open) this.place();
+          },
+
+          // Calcula posicion / rotacion / tamano segun los parametros de arriba
+          place: function () {
+            var d = this.data, el = this.el, cam = this.el.sceneEl.camera;
+            var p = new V3(d.pos.x, d.pos.y, d.pos.z), cp = new V3(), dir = new V3();
+            if (cam) { cam.getWorldPosition(cp); cam.getWorldDirection(dir); }
+            if (d.modo === 'mirada') {
+              dir.y = 0;
+              if (dir.lengthSq() < 0.001) dir.set(0, 0, -1);
+              dir.normalize();
+              p.set(cp.x + dir.x * d.distance, d.pos.y, cp.z + dir.z * d.distance);
+            } else if (d.modo === 'lupa' && d.lupa) {
+              var lp = new V3(); d.lupa.object3D.getWorldPosition(lp);
+              p.set(lp.x + d.pos.x, d.pos.y, lp.z + d.pos.z);
+            }
+            var yaw = d.mirarUsuario ? Math.atan2(cp.x - p.x, cp.z - p.z) * 180 / Math.PI : 0;
+            el.setAttribute('position', { x: p.x, y: p.y, z: p.z });
+            el.setAttribute('rotation', { x: 0, y: yaw + d.rotY, z: 0 });
+            if (this.open) el.setAttribute('scale', d.size + ' ' + d.size + ' ' + d.size);
+          },
+
+          // ---------- Modelo electrico ----------
+          sig: function (t) {
+            var s = this.s, vs = 0, i = 0;
+            if (s.src === 'dc') vs = VS;
+            else if (s.src === 'ac') vs = VS * Math.sin(2 * Math.PI * FREQ * t);
+            var closed = s.src !== 'none' && s.r;
+            if (closed) {
+              if (s.led) {
+                var pol = s.flip ? -1 : 1;                       // LED invertido conduce en el semiciclo negativo
+                if (pol * vs > VF) i = (vs - pol * VF) / RES;
+              } else i = vs / RES;
+            }
+            return { vs: vs, vr: i * RES, i: i, closed: closed };
+          },
+
+          // Evalua si la configuracion actual del circuito corresponde a una narracion automatica
+          checkCircuitNarration: function () {
+            if (!this.open) return;
+            var s = this.s;
+            var targetAudio = null;
+            if (s.r && s.led) {
+              if (s.src === 'ac' && !s.flip) targetAudio = 'audio-CARDLD';
+              else if (s.src === 'ac' && s.flip) targetAudio = 'audio-CARDLI';
+              else if (s.src === 'dc' && !s.flip) targetAudio = 'audio-CCRDLD';
+              else if (s.src === 'dc' && s.flip) targetAudio = 'audio-CCRDLI';
+            }
+            if (targetAudio && targetAudio !== this.lastCircuitAudio) {
+              this.lastCircuitAudio = targetAudio;
+              playNarration(targetAudio);
+            } else if (!targetAudio) {
+              this.lastCircuitAudio = null;
+            }
+          },
+
+          // ---------- Pantalla vertical con controles ----------
+          buildScreen: function () {
+            var self = this, s = this.s;
+            // POSICION de la pantalla dentro del simulador (altura del centro)
+            var scr = this.scr = mk(this.el, 'a-entity', { position: '0 2.05 0' });
+            mk(scr, 'a-plane', { width: 3.5, height: 1.4, material: 'shader: flat; color: #07111A; opacity: 0.93; transparent: true' });
+            mk(scr, 'a-entity', { position: '-0.1 0.6 0.01', text: { value: 'SIMULADOR DE CIRCUITOS', align: 'center', width: 2.6, color: '#00D2FF' } });
+            // Linea de estado (se pone en rojo ante errores) y lineas de valores
+            this.status = mk(scr, 'a-entity', { position: '-1.7 -0.4 0.01', text: { value: '', align: 'left', anchor: 'left', width: 3.0, wrapCount: 62, color: '#B2FF59' } });
+            this.readout = mk(scr, 'a-entity', { position: '-1.7 -0.56 0.01', text: { value: '', align: 'left', anchor: 'left', width: 3.0, wrapCount: 62, color: '#B2FF59' } });
+
+            // Filas (y) y columnas (x) de botones
+            var ROW = [0.36, 0.1, -0.16], COL = [-0.25, 0.55, 1.35];
+
+            // Icono (primitivas simples) + leyenda al comienzo (izquierda) de cada fila
+            function leyenda(row, kind, texto) {
+              var y = ROW[row];
+              var g = mk(scr, 'a-entity', { position: '-1.58 ' + y + ' 0.03' });
+              var flat = function (c) { return 'shader: flat; color: ' + c; };
+              if (kind === 'fuentes') {                                   // icono: bateria
+                mk(g, 'a-box', { width: 0.2, height: 0.1, depth: 0.03, material: flat('#2E7D32') });
+                mk(g, 'a-box', { width: 0.03, height: 0.05, depth: 0.03, position: '0.115 0 0', material: flat('#FFD54F') });
+                mk(g, 'a-box', { width: 0.025, height: 0.1, depth: 0.035, position: '-0.07 0 0', material: flat('#111111') });
+              } else if (kind === 'resled') {                             // icono: resistencia + LED
+                mk(g, 'a-box', { width: 0.12, height: 0.05, depth: 0.03, position: '-0.06 0 0', material: flat('#D9C8A0') });
+                mk(g, 'a-box', { width: 0.014, height: 0.055, depth: 0.035, position: '-0.09 0 0', material: flat('#FF9800') });
+                mk(g, 'a-box', { width: 0.014, height: 0.055, depth: 0.035, position: '-0.06 0 0', material: flat('#FF9800') });
+                mk(g, 'a-box', { width: 0.014, height: 0.055, depth: 0.035, position: '-0.03 0 0', material: flat('#6D4C41') });
+                mk(g, 'a-sphere', { radius: 0.045, position: '0.09 0 0', material: flat('#FF1744') });
+              } else {                                                    // icono: osciloscopio
+                mk(g, 'a-box', { width: 0.22, height: 0.16, depth: 0.03, material: flat('#37474F') });
+                mk(g, 'a-box', { width: 0.15, height: 0.1, depth: 0.03, position: '-0.025 0 0.01', material: flat('#0B3D1F') });
+                mk(g, 'a-entity', { position: '-0.025 0 0.03', text: { value: '~', align: 'center', width: 2.4, color: '#69F0AE' } });
+              }
+              mk(scr, 'a-entity', { position: '-1.4 ' + y + ' 0.01', text: { value: texto, align: 'left', anchor: 'left', width: 0.9, wrapCount: 20, color: '#80D8FF' } });
+            }
+            leyenda(0, 'fuentes', 'Fuentes');
+            leyenda(1, 'resled', 'Resistencia y LED');
+            leyenda(2, 'medir', 'Mediciones');
+
+            // fn = clic simple | dbl (opcional) = doble clic rapido sobre el mismo boton
+            function B(id, label, x, y, w, fn, dbl) {
+              var b = mk(scr, 'a-box', { 'class': 'link', width: w, height: 0.2, depth: 0.03, position: x + ' ' + y + ' 0.03', material: 'shader: flat; color: #263645' });
+              mk(b, 'a-entity', { position: '0 0 0.02', text: { value: label, align: 'center', width: 1.55, color: '#FFFFFF' } });
+              b._last = 0;
+              b.addEventListener('click', function () {
+                // Efecto de sonido al hacer clic en cualquier boton del simulador
+                var clickSnd = document.getElementById('clickSimulador');
+                if (clickSnd) {
+                  clickSnd.currentTime = 0;
+                  clickSnd.play().catch(function () {});
+                }
+                // cualquier accion distinta de elegir fuente / cerrar cuenta como "intentar operar"
+                if (id !== 'bat' && id !== 'ac' && id !== 'nosrc' && id !== 'close') self.intento = true;
+                var now = performance.now();
+                if (dbl && now - b._last < DBL_MS) { b._last = 0; dbl(); }
+                else { b._last = now; fn(); }
+                self.refresh();
+                self.checkCircuitNarration();
+              });
+              b.addEventListener('mouseenter', function () { b.object3D.scale.set(1.06, 1.06, 1); });
+              b.addEventListener('mouseleave', function () { b.object3D.scale.set(1, 1, 1); });
+              self.btns[id] = b;
+            }
+            // Fila 1: fuentes
+            B('bat', 'Bateria (CC)', COL[0], ROW[0], 0.72, function () { s.src = s.src === 'dc' ? 'none' : 'dc'; });
+            B('ac', 'Fuente (CA)', COL[1], ROW[0], 0.72, function () { s.src = s.src === 'ac' ? 'none' : 'ac'; });
+            B('nosrc', 'Quitar fuente', COL[2], ROW[0], 0.72, function () { s.src = 'none'; });
+            // Fila 2: resistencia y LED
+            B('r', 'Resistencia', COL[0], ROW[1], 0.72, function () { s.r = !s.r; });
+            B('led', 'LED', COL[1], ROW[1], 0.72, function () { s.led = !s.led; });
+            B('flip', 'Invertir LED', COL[2], ROW[1], 0.72, function () { s.flip = !s.flip; });
+            // Fila 3: mediciones. Clic simple en "Medir ..." = mostrar y encender. Doble clic = ocultar.
+            // "Osciloscopio" muestra/oculta con un solo clic (util con el puntero por mirada, donde no hay doble clic).
+            B('scope', 'Osciloscopio', COL[0], ROW[2], 0.72, function () { s.scopeVis = !s.scopeVis; if (!s.scopeVis) s.scopeOn = false; });
+            B('pS', 'Medir fuente', COL[1], ROW[2], 0.72,
+              function () { s.probe = 'source'; s.scopeVis = true; s.scopeOn = true; },
+              function () { s.scopeVis = false; s.scopeOn = false; });
+            B('pR', 'Medir resistencia', COL[2], ROW[2], 0.72,
+              function () { s.probe = 'resistor'; s.scopeVis = true; s.scopeOn = true; },
+              function () { s.scopeVis = false; s.scopeOn = false; });
+            // Cerrar
+            B('close', 'Cerrar', 1.55, 0.6, 0.34, function () { self.hide(); });
+            this.btns.close.setAttribute('material', 'color', '#8E1B1B');
+          },
+
+          // ---------- Mesa horizontal (a 90 grados de la pantalla) con el circuito 3D ----------
+          buildTable: function () {
+            var self = this, Y = 0.05;
+            var M = new THREE.Group();
+            M.position.set(0, 0.7, 0.9);            // POSICION de la mesa: altura (y) y cercania al usuario (z)
+            this.el.object3D.add(M); this.mesa = M;
+
+            // Mesa
+            // (sin patas: se usa la mesa real de la foto)
+            this.top = box(2.2, 0.04, 1.5, mat(0x2a3b47), 0, -0.02, 0);
+            this.top.visible = this.data.tablero;
+            M.add(this.top);
+
+            // Cables: esquinas D (izq-cerca), A (izq-lejos), B (der-lejos), C (der-cerca)
+            var copper = mat(0xb87333, { metalness: 0.8, roughness: 0.4 });
+            var P = [new V3(-0.8, Y, 0.5), new V3(-0.8, Y, -0.1), new V3(0.8, Y, -0.1), new V3(0.8, Y, 0.5)];
+            var H = 0.14, slots = [];
+            for (var i = 0; i < 4; i++) {
+              var a = P[i], b = P[(i + 1) % 4];
+              var u = b.clone().sub(a).normalize(), c = a.clone().add(b).multiplyScalar(0.5);
+              if (i < 3) {
+                M.add(seg(a, c.clone().addScaledVector(u, -H), 0.008, copper));
+                M.add(seg(c.clone().addScaledVector(u, H), b, 0.008, copper));
+              } else M.add(seg(a, b, 0.008, copper));
+              var sp = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), copper); sp.position.copy(a); M.add(sp);
+              slots.push({ c: c, u: u, th: Math.atan2(-u.z, u.x) });
+            }
+            this.slots = slots;
+            function place(g, k) { g.position.copy(slots[k].c); g.rotation.y = slots[k].th; M.add(g); return g; }
+            function ghost(k) {
+              var g = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.28, 0.1, 0.14)), new THREE.LineBasicMaterial({ color: 0x00d2ff }));
+              return place(g, k);
+            }
+            var metal = mat(0xb0bec5, { metalness: 0.8, roughness: 0.3 });
+
+            // Bateria (CC) - el extremo dorado es el polo +
+            var bat = new THREE.Group();
+            bat.add(cyl(0.05, 0.22, mat(0x2e7d32), true));
+            var cap = cyl(0.025, 0.03, mat(0xffd54f, { metalness: 0.8 }), true); cap.position.x = 0.125; bat.add(cap);
+            var neg = cyl(0.052, 0.05, mat(0x111111), true); neg.position.x = -0.1; bat.add(neg);
+            var l1 = sprite('Bateria 5 V (CC)', '#ffd54f'); l1.position.y = 0.17; bat.add(l1);
+            this.bat = place(bat, 0);
+
+            // Fuente CA
+            var ac = new THREE.Group();
+            var disc = cyl(0.1, 0.05, mat(0x1565c0), false); disc.position.y = -0.02; ac.add(disc);
+            var tc = document.createElement('canvas'); tc.width = tc.height = 128;
+            var tx = tc.getContext('2d'); tx.fillStyle = '#1565c0'; tx.fillRect(0, 0, 128, 128);
+            tx.strokeStyle = '#fff'; tx.lineWidth = 8; tx.beginPath();
+            for (var q = 0; q <= 128; q += 4) { var yy = 64 - 36 * Math.sin(q / 128 * 2 * Math.PI); q ? tx.lineTo(q, yy) : tx.moveTo(q, yy); }
+            tx.stroke();
+            var topG = new THREE.CircleGeometry(0.095, 32); topG.rotateX(-Math.PI / 2);
+            var top = new THREE.Mesh(topG, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tc) })); top.position.y = 0.006; ac.add(top);
+            ac.add(cyl(0.01, 0.28, metal, true));
+            var l2 = sprite('Fuente CA ~ 5 V', '#80d8ff'); l2.position.y = 0.17; ac.add(l2);
+            this.ac = place(ac, 0);
+
+            // Resistencia (330 ohm: naranja, naranja, marron, dorado)
+            var rg = new THREE.Group();
+            rg.add(cyl(0.008, 0.28, metal, true));
+            rg.add(cyl(0.035, 0.2, mat(0xd9c8a0), true));
+            [[-0.07, 0xff9800], [-0.04, 0xff9800], [-0.01, 0x6d4c41], [0.07, 0xffd700]].forEach(function (bd) {
+              var band = cyl(0.037, 0.018, mat(bd[1]), true); band.position.x = bd[0]; rg.add(band);
+            });
+            var l3 = sprite('Resistencia 330 ohm', '#ffcc80'); l3.position.y = 0.17; rg.add(l3);
+            this.res = place(rg, 1);
+
+            // LED (la flecha blanca indica el sentido en que conduce)
+            var lg = new THREE.Group();
+            lg.add(cyl(0.008, 0.28, metal, true));
+            this.ledMat = mat(0xff1744, { emissive: 0xff1744, emissiveIntensity: 0, transparent: true, opacity: 0.9 });
+            var body = cyl(0.05, 0.05, this.ledMat, false); body.position.y = 0.01; lg.add(body);
+            var dome = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), this.ledMat); dome.position.y = 0.035; lg.add(dome);
+            this.glow = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff5252, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+            this.glow.position.y = 0.04; lg.add(this.glow);
+            var ag = new THREE.ConeGeometry(0.025, 0.06, 12); ag.rotateZ(-Math.PI / 2);
+            var arrow = new THREE.Mesh(ag, mat(0xffffff)); arrow.position.set(0, -0.03, 0.09); lg.add(arrow);
+            var l4 = sprite('LED', '#ff8a80'); l4.position.y = 0.2; lg.add(l4);
+            this.led = place(lg, 2);
+
+            // Puente en el lugar del LED cuando no esta colocado
+            this.jump = seg(slots[2].c.clone().addScaledVector(slots[2].u, -H), slots[2].c.clone().addScaledVector(slots[2].u, H), 0.008, copper);
+            M.add(this.jump);
+
+            // Marcadores de "colocar aqui"
+            this.gS = ghost(0); this.gR = ghost(1); this.gL = ghost(2);
+
+            // Osciloscopio: a UN COSTADO de la mesa (no tapa la pantalla). Pantalla = canvas dinamico como textura
+            this.cw = 800; this.ch = 600;                  // resolucion del canvas del osciloscopio
+            var cv = document.createElement('canvas'); cv.width = this.cw; cv.height = this.ch;
+            this.ctx = cv.getContext('2d');
+            this.tex = new THREE.CanvasTexture(cv);
+            if (THREE.SRGBColorSpace) this.tex.colorSpace = THREE.SRGBColorSpace;
+            var sc = new THREE.Group();
+            this.base = box(1.0, 0.04, 0.5, mat(0x2a3b47), 0, -0.02, 0);   // base del osciloscopio (se oculta con tablero: false)
+            this.base.visible = this.data.tablero;
+            sc.add(this.base);
+            sc.add(box(0.9, 0.6, 0.3, mat(0x263238), 0, 0.3, 0));           // cuerpo
+            var bez = box(0.77, 0.58, 0.01, mat(0x10171a), -0.07, 0.3, 0.184); bez.rotation.x = -0.12; sc.add(bez);   // marco
+            var sm = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.54), new THREE.MeshBasicMaterial({ map: this.tex }));
+            sm.position.set(-0.07, 0.3, 0.19); sm.rotation.x = -0.12; sc.add(sm);                                   // pantalla
+            for (var k = 0; k < 3; k++) {
+              var kn = cyl(0.03, 0.03, mat(0xcfd8dc), false); kn.rotation.x = Math.PI / 2; kn.position.set(0.37, 0.5 - k * 0.1, 0.165); sc.add(kn);
+            }
+            this.pwr = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff1744 }));   // led de encendido
+            this.pwr.position.set(0.37, 0.15, 0.16); sc.add(this.pwr);
+            var jack = cyl(0.02, 0.05, metal, true); jack.position.set(-0.465, 0.15, 0); sc.add(jack);               // conector (cara izquierda)
+            this.jackL = new V3(-0.49, 0.15, 0);
+            // ---- POSICION / ROTACION / TAMANO del osciloscopio (coordenadas de la mesa) ----
+            sc.scale.setScalar(1.6);                 // TAMANO (antes 1.25)
+            sc.position.set(2.6, 0, -0.1);           // POSICION MODIFICADA: X desplazada de 2.1 a 2.6 hacia la derecha para evitar superposicion con el menu (ajustar X si requiere ajuste fino)
+            sc.rotation.y = -0.5;                    // ROTACION (radianes): negativo = gira hacia el centro de la mesa
+            M.add(sc); this.scopeG = sc;
+
+            // Punta de prueba, anillo de resalte y cable
+            var ym = new THREE.MeshBasicMaterial({ color: 0xffeb3b });
+            this.cable = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 8), ym);
+            this.tip = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), ym);
+            var rg2 = new THREE.RingGeometry(0.16, 0.19, 32); rg2.rotateX(-Math.PI / 2);
+            this.ring = new THREE.Mesh(rg2, new THREE.MeshBasicMaterial({ color: 0xffeb3b, side: THREE.DoubleSide }));
+            M.add(this.cable); M.add(this.tip); M.add(this.ring);
+
+            // Particulas de corriente a lo largo del lazo D -> A -> B -> C -> D
+            this.path = [P[0], P[1], P[2], P[3], P[0]].map(function (p) { return p.clone().setY(0.075); });
+            this.cum = [0];
+            for (var j = 0; j < 4; j++) this.cum.push(this.cum[j] + this.path[j].distanceTo(this.path[j + 1]));
+            this.L = this.cum[4];
+            var pm = new THREE.MeshBasicMaterial({ color: 0xffeb3b });
+            this.parts = [];
+            for (var n = 0; n < NP; n++) {
+              var m = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), pm);
+              M.add(m); this.parts.push({ m: m, s: n * this.L / NP });
+            }
+          },
+
+          pointAt: function (s, out) {
+            var L = this.L; s = ((s % L) + L) % L;
+            for (var k = 0; k < 4; k++) {
+              if (s <= this.cum[k + 1]) return out.lerpVectors(this.path[k], this.path[k + 1], (s - this.cum[k]) / (this.cum[k + 1] - this.cum[k]));
+            }
+            return out.copy(this.path[0]);
+          },
+
+          // ---------- Estado visible / botones ----------
+          refresh: function () {
+            var s = this.s, on = '#0B7A9E', off = '#263645';
+            var act = { bat: s.src === 'dc', ac: s.src === 'ac', nosrc: s.src === 'none', r: s.r, led: s.led, flip: s.flip, scope: s.scopeVis, pS: s.scopeOn && s.probe === 'source', pR: s.scopeOn && s.probe === 'resistor' };
+            for (var id in act) this.btns[id].setAttribute('material', 'color', act[id] ? on : off);
+
+            this.bat.visible = s.src === 'dc';
+            this.ac.visible = s.src === 'ac';
+            this.gS.visible = s.src === 'none';
+            this.res.visible = s.r; this.gR.visible = !s.r;
+            this.led.visible = s.led; this.gL.visible = !s.led; this.jump.visible = !s.led;
+            this.led.rotation.y = this.slots[2].th + (s.flip ? Math.PI : 0);
+            this.scopeG.visible = s.scopeVis;
+            this.cable.visible = this.tip.visible = this.ring.visible = s.scopeVis && s.scopeOn;
+            this.pwr.material.color.setHex(s.scopeOn ? 0x00e676 : 0xff1744);
+            if (!s.scopeOn) this.drawOff();
+
+            // Punta de prueba: sale del conector del osciloscopio hacia el elemento medido
+            var T = (s.probe === 'source' ? this.slots[0] : this.slots[1]).c;
+            var tip = T.clone(); tip.y += 0.14;
+            this.scopeG.updateMatrix();
+            var J = this.jackL.clone().applyMatrix4(this.scopeG.matrix);
+            var d = tip.clone().sub(J), len = d.length();
+            this.cable.position.copy(J).addScaledVector(d, 0.5);
+            this.cable.scale.set(1, len, 1);
+            this.cable.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize());
+            this.tip.position.copy(tip);
+            this.ring.position.set(T.x, 0.006, T.z);
+            this.updateReadout();
+          },
+
+          updateReadout: function () {
+            var s = this.s, g = this.sig(this.t), rojo = false, est;
+            // Mensaje de estado: en ROJO si se intenta operar sin fuente o si el LED esta invertido
+            if (s.src === 'none') { est = 'Falta la fuente'; rojo = this.intento; }
+            else if (s.led && s.flip) { est = 'LED invertido (polarizacion inversa)'; rojo = true; }
+            else if (!s.r) est = 'Falta la resistencia (circuito abierto)';   // para marcarlo tambien en rojo: rojo = true
+            else est = 'Circuito cerrado';
+            var led = s.led ? (s.flip ? 'invertido' : 'bien polarizado') : 'no colocado';
+            var tipo = s.src === 'ac' ? 'CA ' + FREQ + ' Hz' : (s.src === 'dc' ? 'CC' : '-');
+            var med = !s.scopeVis ? 'osciloscopio oculto' : (s.scopeOn ? (s.probe === 'source' ? 'fuente' : 'resistencia') : 'osciloscopio apagado');
+            this.status.setAttribute('text', 'value', 'Estado: ' + est + '   |   ' + tipo);
+            if (this.statusRojo !== rojo) {
+              this.statusRojo = rojo;
+              this.status.setAttribute('text', 'color', rojo ? '#ff3b3b' : '#B2FF59');   // rojo / color normal
+            }
+            this.readout.setAttribute('text', 'value',
+              'Fuente: ' + g.vs.toFixed(2) + ' V    Resistencia: ' + g.vr.toFixed(2) + ' V    Corriente: ' + (g.i * 1000).toFixed(1) + ' mA' +
+              '\nLED: ' + led + '   |   Midiendo: ' + med);
+          },
+
+          // ---------- Osciloscopio apagado (pantalla en reposo) ----------
+          drawOff: function () {
+            var c = this.ctx, w = this.cw, h = this.ch;
+            c.fillStyle = '#050a07'; c.fillRect(0, 0, w, h);
+            c.fillStyle = '#2e4a3a'; c.textAlign = 'center';
+            c.font = 'bold 44px sans-serif'; c.fillText('OSCILOSCOPIO APAGADO', w / 2, h / 2 - 10);
+            c.font = '30px sans-serif'; c.fillText('Elija "Medir fuente" o "Medir resistencia"', w / 2, h / 2 + 45);
+            c.textAlign = 'left';
+            this.tex.needsUpdate = true;
+          },
+
+          // ---------- Osciloscopio: dibuja la onda en el canvas ----------
+          drawScope: function (t) {
+            var c = this.ctx, w = this.cw, h = this.ch, s = this.s;
+            c.fillStyle = '#04120a'; c.fillRect(0, 0, w, h);
+            c.lineWidth = 1.5;
+            for (var i = 0; i <= 10; i++) { c.strokeStyle = i === 5 ? '#1f7a45' : '#12432a'; c.beginPath(); c.moveTo(i * w / 10, 0); c.lineTo(i * w / 10, h); c.stroke(); }
+            for (var j = 0; j <= 8; j++) { c.strokeStyle = j === 4 ? '#1f7a45' : '#12432a'; c.beginPath(); c.moveTo(0, j * h / 8); c.lineTo(w, j * h / 8); c.stroke(); }
+            var pxV = h / 16;                                   // 2 V/div
+            c.strokeStyle = '#69f0ae'; c.lineWidth = 5; c.shadowColor = '#69f0ae'; c.shadowBlur = 10;
+            c.beginPath();
+            for (var x = 0; x <= w; x += 2) {
+              var g = this.sig(t - WIN + (x / w) * WIN);
+              var v = s.probe === 'source' ? g.vs : g.vr;
+              var y = h / 2 - v * pxV;
+              x ? c.lineTo(x, y) : c.moveTo(x, y);
+            }
+            c.stroke(); c.shadowBlur = 0;
+            c.fillStyle = '#b9f6ca'; c.textAlign = 'left';
+            c.font = 'bold 32px sans-serif';
+            c.fillText('CH1: ' + (s.probe === 'source' ? 'Fuente' : 'Resistencia'), 14, 38);
+            c.fillText('2 V/div   0.2 s/div', 14, h - 16);
+            c.font = 'bold 24px sans-serif'; c.fillText('0 V', 8, h / 2 - 8);
+            this.tex.needsUpdate = true;
+          },
+
+          // ---------- Abrir / cerrar ----------
+          show: function () {
+            var d = this.data, el = this.el;
+            this.open = true; this.place();
+            el.setAttribute('visible', true);
+            if (d.lupa) { d.lupa.setAttribute('visible', false); d.lupa.setAttribute('scale', '0 0 0'); }
+            this.open = true; this.lastCircuitAudio = null; this.refresh();
+            var snd = document.getElementById('openInfo'); if (snd) { snd.currentTime = 0; snd.play().catch(function () {}); }
+            playNarration('audio-bienvenidaSimulador');
+          },
+          hide: function () {
+            var d = this.data, el = this.el;
+            el.setAttribute('visible', false); el.setAttribute('scale', '0 0 0');
+            if (d.lupa) { d.lupa.setAttribute('visible', true); d.lupa.setAttribute('scale', '1 1 1'); }
+            this.open = false;
+            this.lastCircuitAudio = null;
+            stopNarrationAudios();
+            var snd = document.getElementById('closeInfo'); if (snd) { snd.currentTime = 0; snd.play().catch(function () {}); }
+          },
+
+          tick: function (time, dt) {
+            if (!this.open) return;
+            // Si el usuario navego a otro puesto, cerrar el simulador
+            if (this.data.grupo && !this.data.grupo.object3D.visible) { this.hide(); return; }
+            var d = dt / 1000, s = this.s;
+            this.t += d; this.acc += d; this.uiAcc += d;
+            var g = this.sig(this.t);
+
+            // LED: se enciende segun la corriente y su polaridad
+            var lit = s.led && g.closed && (s.flip ? g.i < 0 : g.i > 0);
+            var br = lit ? Math.min(1, Math.abs(g.i) / IREF) : 0;
+            this.ledMat.emissiveIntensity = br * 2.2;
+            this.glow.material.opacity = br * 0.55;
+
+            // Particulas: sentido y velocidad siguen la corriente instantanea (signo = sentido)
+            var ds = Math.max(-2, Math.min(2, g.i / IREF)) * SPEED * d;
+            var tmp = new V3();
+            for (var i = 0; i < this.parts.length; i++) {
+              var p = this.parts[i];
+              p.s += ds; this.pointAt(p.s, tmp); p.m.position.copy(tmp); p.m.visible = g.closed;
+            }
+            if (s.scopeVis && s.scopeOn && this.acc > 0.04) { this.acc = 0; this.drawScope(this.t); }
+            if (this.uiAcc > 0.15) { this.uiAcc = 0; this.updateReadout(); }
+          }
+        });
+      })();
+    </script>
+
     <!-- Funcion de arranque -->
     <script>
       function startTour() {
@@ -323,13 +878,14 @@
         <img id="entradaFICA" crossorigin="anonymous" src="img/entradaFICA.jpg">
         <img id="imgCIEM" crossorigin="anonymous" src="img/CIEM.jpg">
         <img id="imgLABME" crossorigin="anonymous" src="img/LABME.jpeg">
+        <img id="imgELECTRONICA" crossorigin="anonymous" src="img/ELECTRONICA.jpeg">
 
         <!-- FOTOS 360 CIEM -->
         <img id="charpy" crossorigin="anonymous" src="img/charpy.jpg">
         <img id="traccion" crossorigin="anonymous" src="img/traccion.jpg">
         <img id="compresion" crossorigin="anonymous" src="img/compresion.jpg">
 
-        <!-- MINIATURAS DEL MENÚ CIEM -->
+        <!-- MINIATURAS DEL MENU CIEM -->
         <img id="charpyM" crossorigin="anonymous" src="img/charpyM.png">
         <img id="traccionM" crossorigin="anonymous" src="img/traccionM.png">
         <img id="compresionM" crossorigin="anonymous" src="img/compresionM.png">
@@ -345,6 +901,13 @@
         <img id="img7_1" crossorigin="anonymous" src="img/img7.1.jpg">
         <img id="img3_1" crossorigin="anonymous" src="img/img3.1.jpg">
 
+        <!-- FOTOS 360 ELECTRONICA -->
+        <img id="electroEntrada" crossorigin="anonymous" src="img/electroEntrada.jpg">
+        <img id="electroPizarron" crossorigin="anonymous" src="img/electroPizarron.jpg">
+        <img id="electro1" crossorigin="anonymous" src="img/electro1.jpg">
+        <img id="electro2" crossorigin="anonymous" src="img/electro2.jpg">
+        <img id="electro3" crossorigin="anonymous" src="img/electro3.jpg">
+
         <!-- MODELOS 3D GLOBALES -->
         <a-asset-item id="interrogacion3d" src="models/interrogacion3d.glb"></a-asset-item>
         <a-asset-item id="flecha3d" src="models/flecha3d.glb"></a-asset-item>
@@ -352,19 +915,18 @@
         <a-asset-item id="lupa" src="models/lupa.glb"></a-asset-item>
 
         <!-- VIDEOS 360 y NORMALES -->
-        <!-- OJO: Agregado preload="none" para evitar que congelen la pagina de inicio -->
         <video id="videoImpresora" crossorigin="anonymous" src="videos/videoImpresora.mp4" playsinline webkit-playsinline preload="none"></video>
         <video id="videoCintax2" crossorigin="anonymous" src="videos/videoCintax2.mp4" playsinline webkit-playsinline preload="none"></video>
         <video id="videoCompresion" crossorigin="anonymous" src="videos/videoCompresion.mp4" playsinline webkit-playsinline preload="none"></video>
         <video id="videoCharpy" crossorigin="anonymous" src="videos/videoCharpy.mp4" playsinline webkit-playsinline preload="none"></video>
-        
         <video id="videoDelta" crossorigin="anonymous" src="videos/videoDelta.mp4" playsinline webkit-playsinline preload="none"></video>
         <video id="videoBrazo" crossorigin="anonymous" src="videos/videoBrazo.mp4" playsinline webkit-playsinline preload="none"></video>
-        
+
         <!-- EFECTOS DE SONIDO GLOBALES -->
         <audio id="efectoTransicion" src="sound/efectoTransicion.mp3" preload="auto"></audio>
         <audio id="openInfo" src="sound/openInfo.mp3" preload="auto"></audio>
         <audio id="closeInfo" src="sound/closeInfo.mp3" preload="auto"></audio>
+        <audio id="clickSimulador" src="sound/clickSimulador.mp3" preload="auto"></audio>
 
         <!-- AUDIOS ENTRADA -->
         <audio id="audio-bienvenidaEntrada" src="audio/bienvenidaFICA.m4a" preload="auto"></audio>
@@ -384,7 +946,15 @@
         <audio id="audio-impresoras" src="audio/impresoras.mp3" preload="auto"></audio>
         <audio id="audio-brazoABB" src="audio/brazoABB.mp3" preload="auto"></audio>
 
-        <!-- Plantilla reutilizable para los botones del menú inferior CIEM -->
+        <!-- AUDIOS ELECTRONICA Y SIMULADOR -->
+        <audio id="audio-bienvenidaElectro" src="audio/bienvenidaElectro.mp3" preload="auto"></audio>
+        <audio id="audio-bienvenidaSimulador" src="audio/bienvenidaSimulador.mp3" preload="auto"></audio>
+        <audio id="audio-CARDLD" src="audio/CARDLD.mp3" preload="auto"></audio>
+        <audio id="audio-CARDLI" src="audio/CARDLI.mp3" preload="auto"></audio>
+        <audio id="audio-CCRDLD" src="audio/CCRDLD.mp3" preload="auto"></audio>
+        <audio id="audio-CCRDLI" src="audio/CCRDLI.mp3" preload="auto"></audio>
+
+        <!-- Plantilla reutilizable para los botones del menu inferior CIEM -->
         <script id="link" type="text/html">
           <a-entity class="link"
             geometry="primitive: plane; height: 1; width: 1"
@@ -399,29 +969,35 @@
         </script>
       </a-assets>
 
-      <!-- ENTORNO DUAL: Usamos un a-sky para fotos y un a-videosphere para videos -->
-      <!-- Inicia en entradaFICA -->
+      <!-- ENTORNO DUAL: a-sky para fotos 360 y a-videosphere para videos 360 -->
       <a-sky id="image-360" radius="10" src="#entradaFICA" visible="true"></a-sky>
       <a-videosphere id="video-360" radius="10" visible="false"></a-videosphere>
 
       <!-- ============================================================== -->
-      <!-- GRUPO ENTRADA FICA -->
+      <!-- GRUPO ENTRADA FICA                                             -->
       <!-- ============================================================== -->
       <a-entity id="grupo-entrada" class="grupo-info" visible="true" scale="1 1 1">
         <a-text value="Seleccione el Laboratorio a visitar" align="center" position="0 2 -4" width="6" color="white"></a-text>
 
         <!-- Boton CIEM -->
-        <a-entity position="-2 0.5 -4" look-at-y>
+        <a-entity position="-3 0.5 -4" look-at-y>
            <a-image src="#imgCIEM" width="2" height="2" class="link" nav-flecha="targetImg: #charpy; targetGroup: #info-charpy-group; roomAudio: audio-bienvenidaCIEM"
                     event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-image>
            <a-text value="Ingresar a CIEM" align="center" position="0 -1.2 0" width="4" color="white"></a-text>
         </a-entity>
 
         <!-- Boton LABME -->
-        <a-entity position="2 0.5 -4" look-at-y>
+        <a-entity position="0 0.5 -4" look-at-y>
            <a-image src="#imgLABME" width="2" height="2" class="link" nav-flecha="targetImg: #img1; targetGroup: #grupo-sala1; roomAudio: audio-bienvenida"
                     event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-image>
            <a-text value="Ingresar a LABME" align="center" position="0 -1.2 0" width="4" color="white"></a-text>
+        </a-entity>
+
+        <!-- Boton ELECTRONICA (AJUSTAR position y rotation para ubicar el cartel de acceso) -->
+        <a-entity position="3 0.5 -4" rotation="0 0 0" look-at-y>
+           <a-image src="#imgELECTRONICA" width="2" height="2" class="link" nav-flecha="targetImg: #electroEntrada; targetGroup: #grupo-electroEntrada; roomAudio: audio-bienvenidaElectro"
+                    event-set__enter="_event: mouseenter; scale: 1.1 1.1 1.1" event-set__leave="_event: mouseleave; scale: 1 1 1"></a-image>
+           <a-text value="Ingresar a Electronica" align="center" position="0 -1.2 0" width="4" color="white"></a-text>
         </a-entity>
       </a-entity>
 
@@ -431,7 +1007,7 @@
 
       <!-- 1. ZONA CHARPY (CIEM) -->
       <a-entity id="info-charpy-group" class="grupo-info" visible="false" scale="0 0 0">
-        <!-- MENÚ DE 3 BOTONES CIEM -->
+        <!-- MENU DE 3 BOTONES CIEM -->
         <a-entity id="links1" layout="type: line; margin: 1.5" position="-1.5 1.5 -4">
           <a-entity template="src: #link" data-src="#charpy" data-thumb="#charpyM" data-title="Ensayo de choque" data-targetgroup="#info-charpy-group"></a-entity>
           <a-entity template="src: #link" data-src="#traccion" data-thumb="#traccionM" data-title="Ensayo de traccion" data-targetgroup="#info-traccion-group"></a-entity>
@@ -447,7 +1023,7 @@
         </a-entity>
 
         <!-- Hotspot 1: microscopio -->
-        <a-entity position="-4.5 -2 -3"> 
+        <a-entity position="-4.5 -2 -3">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
             event-set__show="_event: mouseenter; _target: #card-charpy1; visible: true"
             event-set__hide="_event: mouseleave; _target: #card-charpy1; visible: false"
@@ -462,7 +1038,7 @@
         </a-entity>
 
         <!-- Hotspot 2: durometro -->
-        <a-entity position="-8 0.5 1"> 
+        <a-entity position="-8 0.5 1">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.4 0.4 0.4" material="opacity: 0; transparent: true"
             event-set__show="_event: mouseenter; _target: #card-charpy2; visible: true"
             event-set__hide="_event: mouseleave; _target: #card-charpy2; visible: false"
@@ -476,7 +1052,7 @@
           </a-entity>
         </a-entity>
 
-        <!-- Hotspot 3: Péndulo de Charpy -->
+        <!-- Hotspot 3: Pendulo de Charpy -->
         <a-entity position="2.6 -0.6 -0.8">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 4.764 4.40114" material="opacity: 0.3; transparent: true"
             event-set__show="_event: mouseenter; _target: #card-charpy3; visible: true"
@@ -493,10 +1069,9 @@
             <a-text value="Determina la tenacidad y energia absorbida por impacto." align="center" position="-0.82869 -0.1187 -0.2343" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
           </a-entity>
         </a-entity>
-        
+
         <!-- VIDEO NORMAL 2D (Ensayo de Charpy) -->
         <a-entity position="3 1.5 0" rotation="0 0 0">
-          <!-- Hitbox del icono de video -->
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
                 data-audio-enter="openInfo" data-audio-leave="closeInfo"
                 popup-2d-video="videoSrc: #videoCharpy; screenId: #pantalla-charpy; volumen: 0.5; playAudioOnStart: ''"
@@ -509,13 +1084,12 @@
             <a-text value="Ver Video: Ensayo Charpy" align="center" position="0 0 0.02" width="3" color="#00D2FF"></a-text>
           </a-entity>
           <a-video id="pantalla-charpy" src="#videoCharpy" width="1.8" height="3.2" position="-1 -0.5 2" visible="false" look-at-y></a-video>
-        </a-entity>  
-
+        </a-entity>
       </a-entity>
 
-      <!-- 2. ZONA TRACCIoN (CIEM) -->
+      <!-- 2. ZONA TRACCION (CIEM) -->
       <a-entity id="info-traccion-group" class="grupo-info" visible="false" scale="0 0 0">
-        <!-- MENÚ DE 3 BOTONES CIEM -->
+        <!-- MENU DE 3 BOTONES CIEM -->
         <a-entity id="links2" layout="type: line; margin: 1.5" position="-2.5 1.5 -4">
           <a-entity template="src: #link" data-src="#charpy" data-thumb="#charpyM" data-title="Ensayo de choque" data-targetgroup="#info-charpy-group"></a-entity>
           <a-entity template="src: #link" data-src="#traccion" data-thumb="#traccionM" data-title="Ensayo de traccion" data-targetgroup="#info-traccion-group"></a-entity>
@@ -548,10 +1122,10 @@
           </a-entity>
         </a-entity>
       </a-entity>
-      
-      <!-- 3. ZONA COMPRESIoN (CIEM) -->
+
+      <!-- 3. ZONA COMPRESION (CIEM) -->
       <a-entity id="info-compresion-group" class="grupo-info" visible="false" scale="0 0 0">
-        <!-- MENÚ DE 3 BOTONES CIEM -->
+        <!-- MENU DE 3 BOTONES CIEM -->
         <a-entity id="links3" layout="type: line; margin: 1.5" position="-1.5 1.5 -4">
           <a-entity template="src: #link" data-src="#charpy" data-thumb="#charpyM" data-title="Ensayo de choque" data-targetgroup="#info-charpy-group"></a-entity>
           <a-entity template="src: #link" data-src="#traccion" data-thumb="#traccionM" data-title="Ensayo de traccion" data-targetgroup="#info-traccion-group"></a-entity>
@@ -559,17 +1133,15 @@
         </a-entity>
 
         <!-- Volver a Entrada -->
-        <!-- Volver a Entrada -->
         <a-entity position="3 -2 6" rotation="-90 0 0" animation="property: position; to: 3 -1.7 6; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
            <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #entradaFICA; targetGroup: #grupo-entrada; roomAudio: audio-bienvenidaEntrada"></a-box>
            <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
            <a-text value="Volver a la Entrada" align="center" position="0 -0.8 0" rotation="-90 180 0" width="3" color="white" side="double"></a-text>
         </a-entity>
-        
+
         <!-- Hotspot 1: Prensa de compresion -->
-        <a-entity position="2.5 0.5 -1"> 
-          <!-- HITBOX RECTANGULAR TRANSPARENTE TIPO CHARPY/TRACCIoN -->
+        <a-entity position="2.5 0.5 -1">
           <a-box class="link" width="1" height="1" depth="1" scale="3 4 7" position="1 -1.5 0" material="opacity: 0; transparent: true; color: #ffffff"
             event-set__show="_event: mouseenter; _target: #card-comp1; visible: true"
             event-set__hide="_event: mouseleave; _target: #card-comp1; visible: false"
@@ -602,7 +1174,6 @@
 
         <!-- VIDEO NORMAL 2D (Ensayo de Compresion) -->
         <a-entity position="-2 1 1.5" rotation="0 0 0">
-          <!-- Hitbox del icono de video -->
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
                 data-audio-enter="openInfo" data-audio-leave="closeInfo"
                 popup-2d-video="videoSrc: #videoCompresion; screenId: #pantalla-compresion; volumen: 0.5; playAudioOnStart: ''"
@@ -615,7 +1186,7 @@
             <a-text value="Ver Video: Ensayo de Compresion" align="center" position="0 0 0.02" width="3" color="#00D2FF"></a-text>
           </a-entity>
           <a-video id="pantalla-compresion" src="#videoCompresion" width="1.8" height="3.2" position="2.2 0.5 1" visible="false" look-at-y></a-video>
-        </a-entity>  
+        </a-entity>
       </a-entity>
 
       <!-- ============================================================== -->
@@ -624,7 +1195,6 @@
 
       <!-- ================= SALA 1 (Inicio LABME) ================= -->
       <a-entity id="grupo-sala1" class="grupo-info" visible="false" scale="0 0 0">
-        
         <!-- Volver a Entrada -->
         <a-entity position="0 -2 6" rotation="-90 180 0" animation="property: position; to: 0 -1.7 6; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
            <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
@@ -634,7 +1204,7 @@
         </a-entity>
 
         <a-entity position="1 -2 -6" rotation="-90 0 0" animation="property: position; to: 1 -1.7 -6; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img2; targetGroup: #grupo-sala2; roomAudio: audio-cxn1"
                  event-set__enter="_event: mouseenter; scale: 0.35 0.35 0.35"
                  event-set__leave="_event: mouseleave; scale: 0.3 0.3 0.3"></a-box>
@@ -643,14 +1213,14 @@
         </a-entity>
 
         <a-entity position="5 -1.5 1.5" rotation="-90 45 -10" animation="property: position; to: 5 -1.3 1.5; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img5; targetGroup: #grupo-sala5; roomAudio: audio-tesis"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Ir a Sala 5" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
         </a-entity>
 
         <a-entity position="5 -1.5 5" rotation="-90 0 0" animation="property: position; to: 5 -1.3 5; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img7; targetGroup: #grupo-sala7; roomAudio: audio-impresoras"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Ir a Sala 7" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
@@ -673,14 +1243,14 @@
       <!-- ================= SALA 2 ================= -->
       <a-entity id="grupo-sala2" class="grupo-info" visible="false" scale="0 0 0">
         <a-entity position="-5 -1.5 3" rotation="-90 -45 0" animation="property: position; to: -5 -1.3 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img3; targetGroup: #grupo-sala3"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Ir a Sala 3" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
         </a-entity>
-        
+
         <a-entity position="-4 -1.5 0" rotation="-90 135 0" animation="property: position; to: -4 -1.3 0; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img1; targetGroup: #grupo-sala1; roomAudio: audio-bienvenida"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Volver a Sala 1" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
@@ -703,14 +1273,14 @@
       <!-- ================= SALA 3 (Final del camino 1) ================= -->
       <a-entity id="grupo-sala3" class="grupo-info" visible="false" scale="0 0 0">
         <a-entity position="0 0 -7" rotation="-90 180 0" animation="property: position; to: 0 -0.3 -7; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img2; targetGroup: #grupo-sala2; roomAudio: audio-cxn1"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Volver a Sala 2" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
         </a-entity>
 
         <a-entity position="-3.5 -1 3" animation="property: position; to: -3.5 -1.2 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img3_1; targetGroup: #grupo-sala3_1"></a-box>
           <a-gltf-model src="#lupa" scale="0.3 0.3 0.3" rotation="0 0 0" animation="property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-gltf-model>
           <a-text value="Ver Detalle" align="center" position="0 -0.8 0" width="3" color="white" look-at-y></a-text>
@@ -726,8 +1296,8 @@
             <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
             <a-text value="Maquina de grabado laser." align="center" position="0 0.3 0.02" width="2.8" color="#00D2FF"></a-text>
             <a-text value="Se utiliza para grabar disenos en diversos materiales, generalmente plasticos y madera." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
         </a-entity>
-      </a-entity>
 
         <a-entity position="3 0 1.5">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
@@ -746,7 +1316,7 @@
       <!-- ================= SALA 3.1 (Detalle de Sala 3) ================= -->
       <a-entity id="grupo-sala3_1" class="grupo-info" visible="false" scale="0 0 0">
         <a-entity position="0 -1.5 3" rotation="-90 0 0" animation="property: position; to: 0 -1.3 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img3; targetGroup: #grupo-sala3"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Volver" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
@@ -755,7 +1325,6 @@
 
       <!-- ================= SALA 5 ================= -->
       <a-entity id="grupo-sala5" class="grupo-info" visible="false" scale="0 0 0">
-        
         <a-entity position="-3 -2 3" rotation="-90 135 0" animation="property: position; to: -3 -1.7 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
           <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" nav-flecha="targetImg: #img1; targetGroup: #grupo-sala1; roomAudio: audio-bienvenida"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
@@ -763,14 +1332,14 @@
         </a-entity>
 
         <a-entity position="-7 0 5" animation="property: position; to: -7 0.2 5; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img7_1; targetGroup: #grupo-sala7_1; roomAudio: audio-brazoABB"></a-box>
           <a-gltf-model src="#lupa" scale="0.3 0.3 0.3" rotation="0 0 0" animation="property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-gltf-model>
           <a-text value="Ver Detalle" align="center" position="0 -0.8 0" width="3" color="white" look-at-y></a-text>
         </a-entity>
 
         <a-entity position="-8 0 -4" animation="property: position; to: -8 0.2 -4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img5_1; targetGroup: #grupo-sala5_1; roomAudio: audio-delta"></a-box>
           <a-gltf-model src="#lupa" scale="0.3 0.3 0.3" rotation="0 0 0" animation="property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-gltf-model>
           <a-text value="Ver Detalle" align="center" position="0 -0.8 0" width="3" color="white" look-at-y></a-text>
@@ -788,7 +1357,7 @@
             <a-text value="Algunos de los proyectos de tesis realizados por los alumnos de la FICA." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
           </a-entity>
         </a-entity>
-        
+
         <a-entity position="0.5 0 -2">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
                 data-audio-enter="openInfo" data-audio-leave="closeInfo"
@@ -802,8 +1371,9 @@
             <a-text value="Ver Video: Tesis Brazo Robot" align="center" position="0 0 0.02" width="3" color="#00D2FF"></a-text>
           </a-entity>
           <a-video id="pantalla-cinta" src="#videoCintax2" width="3.2" height="1.8" position="-2.5 0.5 -1.5" visible="false" look-at-y></a-video>
-        </a-entity>  
-        <!-- VIDEO 360 DELTA: Posicionado un poco mas a la izquierda y arriba -->
+        </a-entity>
+
+        <!-- VIDEO 360 DELTA -->
         <a-entity position="-3 0 -2" rotation="0 45 0">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
                 data-audio-enter="openInfo" data-audio-leave="closeInfo"
@@ -818,7 +1388,7 @@
           </a-entity>
         </a-entity>
 
-        <!-- VIDEO 360 BRAZO : Posicionado un poco a la derecha -->
+        <!-- VIDEO 360 BRAZO -->
         <a-entity position="-1.5 0 -2" rotation="0 -30 0">
           <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
                 data-audio-enter="openInfo" data-audio-leave="closeInfo"
@@ -837,17 +1407,17 @@
       <!-- ================= SALA 5.1 (Detalle de Sala 5 - Delta) ================= -->
       <a-entity id="grupo-sala5_1" class="grupo-info" visible="false" scale="0 0 0">
         <a-entity position="0 -1.5 3" rotation="-90 180 0" animation="property: position; to: 0 -1.3 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img5; targetGroup: #grupo-sala5; roomAudio: audio-tesis"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Volver" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
         </a-entity>
       </a-entity>
-      
+
       <!-- ================= SALA 7.1 (Detalle de Sala 7 - ABB) ================= -->
       <a-entity id="grupo-sala7_1" class="grupo-info" visible="false" scale="0 0 0">
         <a-entity position="0 -1.5 3" rotation="-90 180 0" animation="property: position; to: 0 -1.3 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
-          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true" 
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
                  nav-flecha="targetImg: #img7; targetGroup: #grupo-sala7; roomAudio: audio-impresoras"></a-box>
           <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
           <a-text value="Volver" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
@@ -890,28 +1460,257 @@
         </a-entity>
       </a-entity>
 
-      <!-- Control de volumen fijo en la escena, apoyado a nivel del suelo de las panoramicas -->
-      <a-entity id="volume-control" position="0.00148 0.18 -0.03594" rotation="-90 0 0">
-        <a-plane width="0.8" height="0.36" material="shader: flat; color: #07111A; transparent: true" geometry="" scale="0.99354 0.79568 1"></a-plane>
+      <!-- ============================================================== -->
+      <!-- ZONAS ELECTRONICA                                              -->
+      <!-- ============================================================== -->
 
-        <a-box class="link" width="0.24" height="0.24" depth="0.025" position="-0.25 0 0.025" material="shader: flat; color: #FFFFFF; opacity: 0.28; transparent: true" data-volume-step="-0.1" event-set__enter="_event: mouseenter; material.color: #00D2FF; material.opacity: 0.95" event-set__leave="_event: mouseleave; material.color: #FFFFFF; material.opacity: 0.28" geometry="">
-        </a-box>
-        <a-text value="-" align="center" position="-0.25 -0.07 0.045" width="1.2" color="#FFFFFF" text=""></a-text>
+      <!-- ================= PUESTO: electroEntrada (inicio) ================= -->
+      <!-- Conexiones: electro3 (izq-frente), electro1 (der-frente) y entradaFICA (salida) -->
+      <a-entity id="grupo-electroEntrada" class="grupo-info" visible="false" scale="0 0 0">
+        <!-- CARTEL NEON 1: "Recorrido" (AJUSTAR position y rotation para ubicar sobre la flecha/acceso) -->
+        <a-entity id="cartel-neon-recorrido" position="0 2 -4" rotation="0 0 0">
+          <!-- Borde luminoso neon con emissive -->
+          <a-plane width="2.32" height="0.72" position="0 0 -0.01"
+                   material="color: #00E5FF; emissive: #00E5FF; emissiveIntensity: 1.6; roughness: 0.2; side: double"></a-plane>
+          <!-- Fondo oscuro de alto contraste -->
+          <a-plane width="2.2" height="0.6" position="0 0 0"
+                   material="shader: flat; color: #050B14; opacity: 0.94; transparent: true; side: double"></a-plane>
+          <!-- Texto brillante -->
+          <a-text value="Recorrido" align="center" position="0 0 0.02" width="5.5" color="#7DF9FF" side="double"></a-text>
+        </a-entity>
 
-        <a-text id="volume-level" value="90%" align="center" position="0 -0.035 0.03" width="1.2" color="#FFFFFF" text=""></a-text>
+        <!-- CARTEL NEON 2: "Simulador" (AJUSTAR position y rotation para ubicar sobre la flecha/acceso) -->
+        <a-entity id="cartel-neon-simulador" position="0 2 4" rotation="0 180 0">
+          <!-- Borde luminoso neon con emissive -->
+          <a-plane width="2.32" height="0.72" position="0 0 -0.01"
+                   material="color: #FF00D4; emissive: #FF00D4; emissiveIntensity: 1.6; roughness: 0.2; side: double"></a-plane>
+          <!-- Fondo oscuro de alto contraste -->
+          <a-plane width="2.2" height="0.6" position="0 0 0"
+                   material="shader: flat; color: #050B14; opacity: 0.94; transparent: true; side: double"></a-plane>
+          <!-- Texto brillante -->
+          <a-text value="Simulador" align="center" position="0 0 0.02" width="5.5" color="#FF80EE" side="double"></a-text>
+        </a-entity>
 
-        <a-box class="link" width="0.24" height="0.24" depth="0.025" position="0.25 0 0.025" material="shader: flat; color: #FFFFFF; opacity: 0.28; transparent: true" data-volume-step="0.1" event-set__enter="_event: mouseenter; material.color: #00D2FF; material.opacity: 0.95" event-set__leave="_event: mouseleave; material.color: #FFFFFF; material.opacity: 0.28" geometry="">
-        </a-box>
-        <a-text value="+" align="center" position="0.25 -0.07 0.045" width="1.2" color="#FFFFFF" text=""></a-text>
+        <!-- FLECHA -> Volver a entradaFICA (AJUSTAR position y rotation para ubicar en la salida) -->
+        <a-entity position="3 -1.5 0" rotation="-90 270 0" animation="property: position; to: 3 -1.2 0; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #entradaFICA; targetGroup: #grupo-entrada; roomAudio: audio-bienvenidaEntrada"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Volver a la Entrada" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white" side="double"></a-text>
+        </a-entity>
+
+        <!-- FLECHA -> electro3  (AJUSTAR position / rotation) -->
+        <a-entity position="0 -1.5 4" rotation="-90 -140 0" animation="property: position; to: 0 -1.2 4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electro3; targetGroup: #grupo-electro3; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electro3" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+
+        <!-- FLECHA -> electro1  (AJUSTAR position / rotation) -->
+        <a-entity position="0 -1.5 -4" rotation="-90 140 0" animation="property: position; to: 0 -1.2 -4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electro1; targetGroup: #grupo-electro1; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electro1" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
       </a-entity>
 
-      <!-- CaMARA Y PUNTEROS -->
+      <!-- ================= PUESTO: electroPizarron ================= -->
+      <!-- Conexiones: electro2 (izquierda) y electro1 (sureste) -->
+      <a-entity id="grupo-electroPizarron" class="grupo-info" visible="false" scale="0 0 0">
+        <!-- FLECHA -> electro2  (AJUSTAR position / rotation) -->
+        <a-entity position="3 -1.5 -4" rotation="-90 120 0" animation="property: position; to: 3 -1.2 -4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electro2; targetGroup: #grupo-electro2; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electro2" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+        <!-- FLECHA -> electro1  (AJUSTAR position / rotation) -->
+        <a-entity position="3 -1.5 4" rotation="-90 -135 0" animation="property: position; to: 3 -1.2 4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electro1; targetGroup: #grupo-electro1; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electro1" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+      </a-entity>
+
+      <!-- ================= PUESTO: electro1 ================= -->
+      <!-- Conexiones: electroPizarron (noroeste) y electroEntrada (suroeste) -->
+      <a-entity id="grupo-electro1" class="grupo-info" visible="false" scale="0 0 0">
+        <!-- FLECHA -> electroPizarron  (AJUSTAR) -->
+        <a-entity position="2 -1.5 3" rotation="-90 -100 0" animation="property: position; to: 2 -1.2 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electroPizarron; targetGroup: #grupo-electroPizarron; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electroPizarron" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+        <!-- FLECHA -> electroEntrada  (AJUSTAR) -->
+        <a-entity position="2 -1.5 -3" rotation="-90 15 0" animation="property: position; to: 2 -1.2 -3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electroEntrada; targetGroup: #grupo-electroEntrada; roomAudio: audio-bienvenidaElectro"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electroEntrada" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+
+        <!-- INTERROGACION 1 (AJUSTAR position; el cartel es la tarjeta card-e1-1) -->
+        <a-entity position="-2.5 1.5 -4">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e1-1; visible: true" event-set__hide="_event: mouseleave; _target: #card-e1-1; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e1-1" position="0 0.8 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Osciloscopio Digital" align="center" position="0 0.3 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Es un instrumento de medicion utilizado para observar y analizar senales electricas." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+        <!-- INTERROGACION 2 (AJUSTAR position) -->
+        <a-entity position="-3 1.5 -1.2">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e1-2; visible: true" event-set__hide="_event: mouseleave; _target: #card-e1-2; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e1-2" position="0 0.8 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Fuente de voltaje" align="center" position="0 0.3 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Es un dispositivo que proporciona energia electrica a un circuito." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+        <!-- INTERROGACION 3 (AJUSTAR position) -->
+        <a-entity position="-3 1.5 0.5">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e1-3; visible: true" event-set__hide="_event: mouseleave; _target: #card-e1-3; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e1-3" position="0 0.8 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Generador de funciones" align="center" position="0 0.3 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Es un dispositivo que genera senales electricas con una forma, frecuencia y amplitud controlables." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+        <!-- INTERROGACION 4 (AJUSTAR position) -->
+        <a-entity position="-3 -0.5 -1.2">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e1-4; visible: true" event-set__hide="_event: mouseleave; _target: #card-e1-4; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e1-4" position="0 0.8 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Probador de circuitos integrados" align="center" position="0 0.3 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Permite probar y verificar el funcionamiento de circuitos integrados, comunmente llamados chips." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+
+      <!-- ================= PUESTO: electro2 ================= -->
+      <!-- Conexiones: electroPizarron (este) y electro3 (sur) -->
+      <a-entity id="grupo-electro2" class="grupo-info" visible="false" scale="0 0 0">
+        <!-- FLECHA -> electroPizarron  (AJUSTAR) -->
+        <a-entity position="4 -1.5 -3" rotation="-90 90 0" animation="property: position; to: 4 -1.2 -3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electroPizarron; targetGroup: #grupo-electroPizarron; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electroPizarron" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+        <!-- FLECHA -> electro3  (AJUSTAR) -->
+        <a-entity position="0 -1.5 6" rotation="-90 180 0" animation="property: position; to: 0 -1.2 6; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electro3; targetGroup: #grupo-electro3; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electro3" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+
+        <!-- INTERROGACION 1 (AJUSTAR position) -->
+        <a-entity position="-3 1.5 -3">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.4 0.4 0.4" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e2-1; visible: true" event-set__hide="_event: mouseleave; _target: #card-e2-1; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e2-1" position="0 1 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="1.2" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Osciloscopio analogico" align="center" position="0 0.5 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Es un instrumento que permite visualizar y analizar senales electricas mediante un haz de electrones sobre una pantalla de tubo de rayos catodicos." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+        <!-- INTERROGACION 2 (AJUSTAR position) -->
+        <a-entity position="-3.5 1.5 0">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e2-2; visible: true" event-set__hide="_event: mouseleave; _target: #card-e2-2; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e2-2" position="0 0.8 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Fuente de voltaje" align="center" position="0 0.3 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Es un dispositivo que suministra energia electrica a un circuito." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+        <!-- INTERROGACION 3 (AJUSTAR position) -->
+        <a-entity position="-3.5 1.5 2">
+          <a-box class="link" width="1.2" height="1.6" depth="1.2" scale="0.2 0.2 0.2" material="opacity: 0; transparent: true"
+            event-set__show="_event: mouseenter; _target: #card-e2-3; visible: true" event-set__hide="_event: mouseleave; _target: #card-e2-3; visible: false"
+            data-audio-enter="openInfo" data-audio-leave="closeInfo"></a-box>
+          <a-gltf-model src="#interrogacion3d" scale="0.2 0.2 0.2" rotation="90 -90 -90" animation="property: rotation; from: 90 -90 -90; to: 90 270 -90; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-entity id="card-e2-3" position="0 0.8 0" visible="false" look-at="[camera]">
+            <a-plane width="2.6" height="0.8" color="#111" material="opacity: 0.85; transparent: true"></a-plane>
+            <a-text value="Generador de funciones" align="center" position="0 0.3 0.02" width="3.8" color="#00D2FF"></a-text>
+            <a-text value="Es un dispositivo que genera senales electricas con una forma, frecuencia y amplitud controlables." align="center" position="0 -0.1 0.02" width="2.4" color="#FFFFFF" wrap-count="28"></a-text>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+
+      <!-- ================= PUESTO: electro3 ================= -->
+      <!-- Conexiones: electro2 (norte) y electroEntrada (sureste) + simulador -->
+      <a-entity id="grupo-electro3" class="grupo-info" visible="false" scale="0 0 0">
+        <!-- FLECHA -> electro2  (AJUSTAR) -->
+        <a-entity position="2.5 -1.5 -4" rotation="-90 100 0" animation="property: position; to: 2.5 -1.2 -4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electro2; targetGroup: #grupo-electro2; roomAudio: ''"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electro2" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+        <!-- FLECHA -> electroEntrada  (AJUSTAR) -->
+        <a-entity position="4 -1.5 4" rotation="-90 -110 0" animation="property: position; to: 4 -1.2 4; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 nav-flecha="targetImg: #electroEntrada; targetGroup: #grupo-electroEntrada; roomAudio: audio-bienvenidaElectro"></a-box>
+          <a-gltf-model src="#flecha3d" scale="0.3 0.3 0.3"></a-gltf-model>
+          <a-text value="Ir a electroEntrada" align="center" position="0 -0.8 0" rotation="90 0 0" width="3" color="white"></a-text>
+        </a-entity>
+
+        <!-- LUPA: al hacer click se oculta y se abre el simulador (AJUSTAR position de la lupa) -->
+        <a-entity id="lupa-electro3" position="-3.5 -1 3" animation="property: position; to: -3.5 -1.2 3; loop: true; dir: alternate; dur: 2000; easing: easeInOutSine">
+          <a-box class="link" width="1.5" height="1.5" depth="0.5" scale="0.3 0.3 0.3" material="opacity: 0; transparent: true"
+                 event-set__enter="_event: mouseenter; scale: 0.35 0.35 0.35" event-set__leave="_event: mouseleave; scale: 0.3 0.3 0.3"></a-box>
+          <a-gltf-model src="#lupa" scale="0.3 0.3 0.3" rotation="0 0 0" animation="property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-gltf-model>
+          <a-text value="Simulador de circuitos" align="center" position="0 -0.8 0" width="3" color="white" look-at-y></a-text>
+        </a-entity>
+
+        <!-- SIMULADOR DE CIRCUITOS -->
+        <a-entity id="sim-electro3" visible="false" scale="0 0 0"
+                  circuit-sim="lupa: #lupa-electro3; grupo: #grupo-electro3; modo: fijo; pos: -3.5 -2 -1; rotY: 0; mirarUsuario: true; size: 1; tablero: true; escalaMesa: 2; escalaPantalla: 2; mesaPos: 0 0.7 0.9; pantallaY: 2.05"></a-entity>
+      </a-entity>
+
+      <!-- Control de volumen fijo en la escena, apoyado a nivel del suelo de las panoramicas -->
+      <a-entity id="volume-control" position="0.00148 0.18 -0.03594" rotation="-90 0 0">
+        <a-plane width="0.8" height="0.36" material="shader: flat; color: #07111A; transparent: true" scale="0.99354 0.79568 1"></a-plane>
+
+        <a-box class="link" width="0.24" height="0.24" depth="0.025" position="-0.25 0 0.025" material="shader: flat; color: #FFFFFF; opacity: 0.28; transparent: true" data-volume-step="-0.1" event-set__enter="_event: mouseenter; material.color: #00D2FF; material.opacity: 0.95" event-set__leave="_event: mouseleave; material.color: #FFFFFF; material.opacity: 0.28">
+        </a-box>
+        <a-text value="-" align="center" position="-0.25 -0.07 0.045" width="1.2" color="#FFFFFF"></a-text>
+
+        <a-text id="volume-level" value="90%" align="center" position="0 -0.035 0.03" width="1.2" color="#FFFFFF"></a-text>
+
+        <a-box class="link" width="0.24" height="0.24" depth="0.025" position="0.25 0 0.025" material="shader: flat; color: #FFFFFF; opacity: 0.28; transparent: true" data-volume-step="0.1" event-set__enter="_event: mouseenter; material.color: #00D2FF; material.opacity: 0.95" event-set__leave="_event: mouseleave; material.color: #FFFFFF; material.opacity: 0.28">
+        </a-box>
+        <a-text value="+" align="center" position="0.25 -0.07 0.045" width="1.2" color="#FFFFFF"></a-text>
+      </a-entity>
+
+      <!-- CAMARA Y PUNTEROS -->
       <a-entity id="camara" camera look-controls position="0 1.6 0">
         <a-cursor id="cursor" animation__click="property: scale; startEvents: click; from: 0.1 0.1 0.1; to: 1 1 1; dur: 150" fuse="true" cursor="fuseTimeout: 1000" raycaster="objects: .link"></a-cursor>
       </a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .link; far: 15"></a-entity>
       <a-entity laser-controls="hand: right" raycaster="objects: .link; far: 15"></a-entity>
-      
     </a-scene>
   </body>
 </html>
